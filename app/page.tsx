@@ -3,32 +3,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Snowfall from "@/components/Snowfall";
 import Confetti from "@/components/Confetti";
+import Fireworks from "@/components/Fireworks";
 import SantaScene, { Gift } from "@/components/SantaScene";
 import { pickWinners } from "@/lib/random";
 import type { DrawRecord, Participant } from "@/lib/participants";
 import { Settings, useLuckyDrawStore } from "@/lib/store";
+import { music, sfx } from "@/lib/sound";
 
 type Phase = "idle" | "rummage" | "pull" | "revealed";
-
-/* ---------- tiny Web Audio sound effects (no files needed) ---------- */
-let audioCtx: AudioContext | null = null;
-function beep(freq: number, dur = 0.05, vol = 0.05, type: OscillatorType = "triangle", when = 0) {
-  try {
-    audioCtx ??= new AudioContext();
-    const t = audioCtx.currentTime + when;
-    const o = audioCtx.createOscillator();
-    const g = audioCtx.createGain();
-    o.type = type; o.frequency.value = freq;
-    g.gain.setValueAtTime(vol, t);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o.connect(g).connect(audioCtx.destination);
-    o.start(t); o.stop(t + dur + 0.02);
-  } catch { /* audio not available */ }
-}
-const jingle = () => { beep(2200 + Math.random() * 900, 0.09, 0.025, "sine"); beep(3100 + Math.random() * 600, 0.06, 0.015, "sine", 0.04); };
-const whoosh = () => [300, 450, 650, 900].forEach((f, i) => beep(f, 0.12, 0.04, "sine", i * 0.05));
-const pop = () => { beep(180, 0.12, 0.12, "square"); beep(1400, 0.25, 0.05, "triangle", 0.03); };
-const fanfare = () => [523, 659, 784, 1047, 784, 1047].forEach((f, i) => beep(f, i === 5 ? 0.9 : 0.22, 0.09, "triangle", i * 0.13));
 
 /* =====================================================================
    PUBLIC DRAW SCREEN — only the lucky draw and the winner display.
@@ -49,7 +31,7 @@ export default function Home() {
 /* =====================================================================
    DRAW STAGE: Santa picks a gift from his sack, and the gift opens to show the winner
    ===================================================================== */
-const RUMMAGE_MS = 3600;   // Santa digging in the sack
+const RUMMAGE_MS = 7600;   // Santa digging in the sack (builds suspense with the music)
 const PULL_MS = 1300;      // one gift flying out of the sack
 const PULL_STAGGER = 700;  // gap between gifts when there are 2 winners
 const OPEN_MS = 1600;      // gift lands, shakes, then the lid pops off
@@ -64,12 +46,15 @@ function Stage(props: {
   const [phase, setPhase] = useState<Phase>("idle");
   const [current, setCurrent] = useState<Current | null>(null);
   const [fire, setFire] = useState(0);
+  const [celebrate, setCelebrate] = useState(false); // fireworks + boosted music
   const timers = useRef<number[]>([]);
 
   const count = Math.min(settings.winnerCount, eligible.length);
 
   const clearTimers = () => { timers.current.forEach((t) => { clearTimeout(t); clearInterval(t); }); timers.current = []; };
-  useEffect(() => clearTimers, []);
+  useEffect(() => { music.preload(); return () => { clearTimers(); music.stop(0.3); }; }, []);
+  // Muted from the admin panel mid-draw: fade the song out.
+  useEffect(() => { if (!settings.sound) music.stop(0.3); }, [settings.sound]);
 
   const startDraw = useCallback(() => {
     if (phase !== "idle" || count === 0) return;
@@ -81,24 +66,22 @@ function Stage(props: {
 
     setCurrent(cur);
     setPhase("rummage");
-    if (settings.sound) {
-      const jingleId = window.setInterval(jingle, 150);
-      timers.current.push(jingleId);
-      at(RUMMAGE_MS, () => clearInterval(jingleId));
-    }
+    if (settings.sound) music.start();
 
-    at(RUMMAGE_MS, () => { setPhase("pull"); if (settings.sound) whoosh(); });
+    at(RUMMAGE_MS, () => { setPhase("pull"); if (settings.sound) sfx.whoosh(); });
     const revealAt = RUMMAGE_MS + (n - 1) * PULL_STAGGER + PULL_MS - 200;
     at(revealAt, () => setPhase("revealed"));
-    for (let i = 0; i < n; i++) at(revealAt + OPEN_MS + i * OPEN_STAGGER, () => { if (settings.sound) pop(); });
+    for (let i = 0; i < n; i++) at(revealAt + OPEN_MS + i * OPEN_STAGGER, () => { if (settings.sound) sfx.pop(); });
     at(revealAt + OPEN_MS + (n - 1) * OPEN_STAGGER + 150, () => {
       setFire((f) => f + 1);
-      if (settings.sound) fanfare();
+      setCelebrate(true);
+      if (settings.sound) music.boost();
       onRecord({ round: cur.round, at: new Date().toISOString(), poolSize: cur.poolSize, winners: picked });
     });
   }, [phase, count, eligible, settings.sound, history.length, onRecord]);
 
-  const reset = () => { clearTimers(); setPhase("idle"); setCurrent(null); };
+  const reset = () => { clearTimers(); music.stop(); setCelebrate(false); setPhase("idle"); setCurrent(null); };
+  const onBurst = useCallback((big: boolean) => { if (settings.sound) sfx.bang(big); }, [settings.sound]);
 
   /* keyboard: Space/Enter = draw / next draw, F = fullscreen */
   useEffect(() => {
@@ -148,7 +131,17 @@ function Stage(props: {
 
       {/* winner announcement: the gift lands, opens, and the name comes out */}
       {phase === "revealed" && current && (
-        <div className="reveal">
+        <div className={`reveal ${celebrate ? "celebrate" : ""}`}>
+          <div className="reveal-sky" aria-hidden>
+            {Array.from({ length: 60 }, (_, i) => (
+              <i key={i} style={{ left: `${(i * 53) % 100}%`, top: `${(i * 31) % 100}%`, animationDelay: `${(i % 7) * 0.35}s` } as React.CSSProperties} />
+            ))}
+          </div>
+          <div className="rays" aria-hidden />
+          <Fireworks active={celebrate} onBurst={onBurst} />
+          <Ornaments />
+          <div className="corner-tree left" aria-hidden>🎄</div>
+          <div className="corner-tree right" aria-hidden>🎄</div>
           <div className="reveal-card">
             <p className="eyebrow late" style={{ animationDelay: `${lastOpen + 0.3}s` }}>Ho ho ho!</p>
             <h2 className="congrats late" style={{ animationDelay: `${lastOpen + 0.3}s` }}>
@@ -160,6 +153,8 @@ function Stage(props: {
                   <Gift color={i % 2 ? "green" : "red"} className="opening" style={{ animationDelay: `${i * 0.25}s` }} />
                   <div className="burst" />
                   <div className="winner">
+                    <div className="winner-shine" aria-hidden />
+                    <div className="winner-ribbon">🏆 Lucky Winner</div>
                     <div className="winner-name">{w.name}</div>
                     <div className="winner-meta">
                       <div><span>Employee ID</span><b>{w.employeeId || "—"}</b></div>
@@ -184,6 +179,22 @@ function Stage(props: {
 function toggleFs() {
   if (document.fullscreenElement) document.exitFullscreen();
   else document.documentElement.requestFullscreen?.();
+}
+
+/** Baubles hanging from the top of the winner screen, swaying gently. */
+function Ornaments() {
+  const items = [
+    { x: 6, len: 90, c: "red" }, { x: 14, len: 150, c: "gold" }, { x: 23, len: 70, c: "green" },
+    { x: 77, len: 80, c: "green" }, { x: 86, len: 140, c: "red" }, { x: 94, len: 95, c: "gold" },
+  ];
+  return (
+    <div className="ornaments" aria-hidden>
+      {items.map((o, i) => (
+        <span key={i} className={`ornament ${o.c}`} style={{ left: `${o.x}%`, "--len": `${o.len}px`, animationDelay: `${i * -0.7}s` } as React.CSSProperties} />
+      ))}
+      <span className="star-top">⭐</span>
+    </div>
+  );
 }
 
 /** String of twinkling fairy lights across the top. */
