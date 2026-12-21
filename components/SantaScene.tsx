@@ -1,10 +1,19 @@
 "use client";
 
-import type { CSSProperties } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 
 export type ScenePhase = "idle" | "rummage" | "pull" | "reveal";
 
 const GIFT_COLORS = ["red", "green"] as const;
+
+/** Lines Santa says while digging, shown one after another to build suspense. */
+const RUMMAGE_LINES = [
+  "Hmm… let me find the right gift…",
+  "So many nice people this year!",
+  "Not this one… not this one…",
+  "Ooh, I think I've got it…",
+];
+const LINE_MS = 1900;
 
 /** A gift box drawn in CSS. `color` picks the wrapping paper. */
 export function Gift({ color = "red", className = "", style }: { color?: "red" | "green"; className?: string; style?: CSSProperties }) {
@@ -23,9 +32,17 @@ export function Gift({ color = "red", className = "", style }: { color?: "red" |
  *  pull    – he pulls the gift(s) out and they fly up toward the audience
  */
 export default function SantaScene({ phase, gifts }: { phase: ScenePhase; gifts: number }) {
+  const [line, setLine] = useState(0);
+  useEffect(() => {
+    if (phase !== "rummage") return;
+    setLine(0);
+    const id = window.setInterval(() => setLine((l) => Math.min(l + 1, RUMMAGE_LINES.length - 1)), LINE_MS);
+    return () => clearInterval(id);
+  }, [phase]);
+
   const bubble =
     phase === "idle" ? "Ho ho ho! Who's been nice this year?" :
-    phase === "rummage" ? "Hmm… let me find the right gift…" :
+    phase === "rummage" ? RUMMAGE_LINES[line] :
     phase === "pull" ? "Here it is!" : "";
 
   return (

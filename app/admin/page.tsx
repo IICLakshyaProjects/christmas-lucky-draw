@@ -10,7 +10,7 @@ import { useLuckyDrawStore } from "@/lib/store";
    The public draw screen lives at "/" and updates live from here.
    ===================================================================== */
 export default function AdminPage() {
-  const { loaded, participants, setParticipants, history, setHistory, settings, setSettings, eligible, wonIds } = useLuckyDrawStore();
+  const { loaded, participants, setParticipants, history, setHistory, settings, setSettings, eligible, wonIds, buBlocked } = useLuckyDrawStore();
   const [paste, setPaste] = useState("");
   const [form, setForm] = useState({ name: "", employeeId: "", businessUnit: "" });
   const [msg, setMsg] = useState<string>("");
@@ -112,10 +112,16 @@ export default function AdminPage() {
               Previous winners can&apos;t win again
             </label>
             <label className="check">
+              <input type="checkbox" checked={settings.onePerBU}
+                onChange={(e) => setSettings((s) => ({ ...s, onePerBU: e.target.checked }))} />
+              One winner per business unit
+            </label>
+            <label className="check">
               <input type="checkbox" checked={settings.sound}
                 onChange={(e) => setSettings((s) => ({ ...s, sound: e.target.checked }))} />
               Sound effects
             </label>
+            <p className="hint">With &ldquo;One winner per business unit&rdquo; on, once someone wins, nobody else from their business unit can be drawn, and the two winners of a 2-winner draw are always from different units. Employees with no business unit are not restricted.</p>
             <p className="hint">Changes appear on the draw screen right away, even if it is open in another window.</p>
           </section>
 
@@ -177,10 +183,10 @@ export default function AdminPage() {
                 </tr></thead>
                 <tbody>
                   {filtered.map((p) => (
-                    <tr key={p.id} className={`${wonIds.has(p.id) ? "won" : ""} ${selected.has(p.id) ? "picked" : ""}`}>
+                    <tr key={p.id} className={`${wonIds.has(p.id) ? "won" : ""} ${!wonIds.has(p.id) && buBlocked(p) ? "blocked" : ""} ${selected.has(p.id) ? "picked" : ""}`}>
                       <td className="sel"><input type="checkbox" checked={selected.has(p.id)} onChange={() => toggleOne(p.id)} aria-label={`Select ${p.name}`} /></td>
                       <td>{participants.indexOf(p) + 1}</td>
-                      <td>{p.name} {wonIds.has(p.id) && <span className="tag">🏆 winner</span>}</td>
+                      <td>{p.name} {wonIds.has(p.id) ? <span className="tag">🏆 winner</span> : buBlocked(p) && <span className="tag muted">unit already won</span>}</td>
                       <td>{p.employeeId || "—"}</td>
                       <td>{p.businessUnit || "—"}</td>
                       <td><button className="x" title="Remove" onClick={() => setParticipants((all) => all.filter((x) => x.id !== p.id))}>✕</button></td>
