@@ -4,9 +4,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Snowfall from "@/components/Snowfall";
 import Confetti from "@/components/Confetti";
 import Fireworks from "@/components/Fireworks";
+import WinterNight, { SleighFlight } from "@/components/WinterNight";
 import SantaScene, { Gift } from "@/components/SantaScene";
-import { pickWinners } from "@/lib/random";
-import type { DrawRecord, Participant } from "@/lib/participants";
+import { pickWinners, pickWinnersDistinct } from "@/lib/random";
+import { buKey, distinctBuSlots, type DrawRecord, type Participant } from "@/lib/participants";
 import { Settings, useLuckyDrawStore } from "@/lib/store";
 import { music, sfx } from "@/lib/sound";
 
@@ -17,13 +18,14 @@ type Phase = "idle" | "rummage" | "pull" | "revealed";
    Employees and settings are managed in the admin panel at /admin.
    ===================================================================== */
 export default function Home() {
-  const { loaded, eligible, settings, history, setHistory } = useLuckyDrawStore();
+  const { loaded, eligible, participants, settings, history, setHistory } = useLuckyDrawStore();
   const onRecord = useCallback((rec: DrawRecord) => setHistory((h) => [...h, rec]), [setHistory]);
   if (!loaded) return null;
   return (
     <main>
-      <Snowfall count={120} />
-      <Stage eligible={eligible} settings={settings} history={history} onRecord={onRecord} />
+      <Snowfall count={170} />
+      <Stage eligible={eligible} total={participants.length} settings={settings} history={history} onRecord={onRecord} />
+      <Snowfall count={14} front />
     </main>
   );
 }
@@ -40,16 +42,16 @@ const OPEN_STAGGER = 500;
 type Current = { winners: Participant[]; round: number; poolSize: number };
 
 function Stage(props: {
-  eligible: Participant[]; settings: Settings; history: DrawRecord[]; onRecord: (r: DrawRecord) => void;
+  eligible: Participant[]; total: number; settings: Settings; history: DrawRecord[]; onRecord: (r: DrawRecord) => void;
 }) {
-  const { eligible, settings, history, onRecord } = props;
+  const { eligible, total, settings, history, onRecord } = props;
   const [phase, setPhase] = useState<Phase>("idle");
   const [current, setCurrent] = useState<Current | null>(null);
   const [fire, setFire] = useState(0);
   const [celebrate, setCelebrate] = useState(false); // fireworks + boosted music
   const timers = useRef<number[]>([]);
 
-  const count = Math.min(settings.winnerCount, eligible.length);
+  const count = Math.min(settings.winnerCount, settings.onePerBU ? distinctBuSlots(eligible) : eligible.length);
 
   const clearTimers = () => { timers.current.forEach((t) => { clearTimeout(t); clearInterval(t); }); timers.current = []; };
   useEffect(() => { music.preload(); return () => { clearTimers(); music.stop(0.3); }; }, []);
@@ -59,7 +61,7 @@ function Stage(props: {
   const startDraw = useCallback(() => {
     if (phase !== "idle" || count === 0) return;
     // Winners are decided fairly up-front; the Santa animation is purely visual.
-    const picked = pickWinners(eligible, count);
+    const picked = settings.onePerBU ? pickWinnersDistinct(eligible, count, buKey) : pickWinners(eligible, count);
     const cur: Current = { winners: picked, round: history.length + 1, poolSize: eligible.length };
     const n = picked.length;
     const at = (ms: number, fn: () => void) => timers.current.push(window.setTimeout(fn, ms));
@@ -78,7 +80,7 @@ function Stage(props: {
       if (settings.sound) music.boost();
       onRecord({ round: cur.round, at: new Date().toISOString(), poolSize: cur.poolSize, winners: picked });
     });
-  }, [phase, count, eligible, settings.sound, history.length, onRecord]);
+  }, [phase, count, eligible, settings.sound, settings.onePerBU, history.length, onRecord]);
 
   const reset = () => { clearTimers(); music.stop(); setCelebrate(false); setPhase("idle"); setCurrent(null); };
   const onBurst = useCallback((big: boolean) => { if (settings.sound) sfx.bang(big); }, [settings.sound]);
@@ -103,6 +105,8 @@ function Stage(props: {
 
   return (
     <div className="stage">
+      <WinterNight />
+      {phase === "idle" && <SleighFlight />}
       <Lights />
       <header className="stage-head">
         <p className="eyebrow">✦ Merry Christmas ✦</p>
@@ -116,7 +120,7 @@ function Stage(props: {
 
       <footer className="controls">
         {phase === "idle" && (count === 0 ? (
-          <p className="drum waiting">Waiting for participants…</p>
+          <p className="drum waiting">{total === 0 ? "Waiting for participants…" : "No eligible participants left"}</p>
         ) : (
           <button className="btn btn-gold btn-xl" onClick={startDraw}>
             🎁 Start the draw

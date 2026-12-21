@@ -27,3 +27,21 @@ export function pickWinners<T>(items: T[], count: number): T[] {
   }
   return arr.slice(0, n);
 }
+
+/**
+ * Pick up to `count` winners one after another, the way a physical draw works:
+ * each pick is uniform among the items still allowed, and after each pick every
+ * item sharing its group (e.g. business unit) is removed. A null group means
+ * "no group" and never blocks anyone.
+ */
+export function pickWinnersDistinct<T>(items: T[], count: number, group: (t: T) => string | null): T[] {
+  let pool = items.slice();
+  const out: T[] = [];
+  while (out.length < count && pool.length) {
+    const w = pool[secureRandomInt(pool.length)];
+    out.push(w);
+    const g = group(w);
+    pool = pool.filter((p) => p !== w && (g === null || group(p) !== g));
+  }
+  return out;
+}

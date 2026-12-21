@@ -33,6 +33,7 @@ Open both in the same browser, for example the admin panel on the laptop and the
 
 Extras:
 - **Previous winners can't win again** (on by default; you can turn it off).
+- **One winner per business unit** (on by default): once someone wins, nobody else from their business unit can be drawn, and a 2-winner draw always picks from two different units. Employees with no business unit are not restricted.
 - **Winners log** with time and pool size for every round, exportable to CSV.
 - Data is saved in the browser, so an accidental refresh mid-event loses nothing.
 - Sound effects are generated in code, so there are no audio files. They can be muted.

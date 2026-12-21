@@ -75,6 +75,17 @@ export function parseParticipants(text: string): { rows: Participant[]; skipped:
   return { rows, skipped };
 }
 
+/** Normalised business unit for the one-winner-per-unit rule; null when blank. */
+export const buKey = (p: Participant): string | null => p.businessUnit.trim().toLowerCase() || null;
+
+/** Number of winners that can still be drawn together when each must be from a different unit. */
+export const distinctBuSlots = (ps: Participant[]) => {
+  const units = new Set<string>();
+  let blank = 0;
+  for (const p of ps) { const k = buKey(p); if (k) units.add(k); else blank++; }
+  return units.size + blank;
+};
+
 /** Key used to detect duplicates: Employee ID if present, otherwise the name. */
 export const dupKey = (p: Participant) =>
   p.employeeId ? `id:${p.employeeId.toLowerCase()}` : `nm:${p.name.toLowerCase()}`;

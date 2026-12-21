@@ -136,7 +136,7 @@ tr.won td { color: var(--gold-2); }
 .controls { padding-top: 1rem; }
 .drum { font-size: 1.3rem; color: var(--gold-2); margin: .6rem 0; animation: pulse 1s infinite; }
 @keyframes pulse { 50% { opacity: .5; } }
-.util { display: flex; align-items: center; gap: .6rem; color: var(--muted); font-size: .85rem; opacity: .7; }
+.util { display: flex; align-items: center; gap: .6rem; color: var(--muted); font-size: .85rem; opacity: .8; background: rgba(4,20,15,.6); padding: .2rem .3rem .2rem .9rem; border-radius: 999px; }
 .util:hover { opacity: 1; }
 
 /* ---------- winner reveal ---------- */
@@ -392,3 +392,80 @@ tr.picked td { background: rgba(230,57,70,.14); }
 @media (prefers-reduced-motion: reduce) {
   .rays, .winner::before, .winner-shine, .ornament, .star-top, .reveal-sky i { animation: none; }
 }
+
+
+/* =====================================================================
+   WINTER NIGHT: moon, snowy ground, Santa's sleigh flying across the sky
+   ===================================================================== */
+.snow-front { z-index: 4; filter: blur(1.5px); }
+.stage-head { position: relative; z-index: 5; }
+
+.winter { position: absolute; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+.moon {
+  position: absolute; right: 7vw; top: 9vh; width: clamp(80px, 8vw, 140px); aspect-ratio: 1; border-radius: 50%;
+  background: radial-gradient(circle at 38% 35%, #fffdf2 0 30%, #f3ecd0 60%, #d9cfa8 100%);
+  box-shadow: 0 0 40px 10px rgba(255,248,214,.35), 0 0 140px 50px rgba(255,248,214,.12);
+}
+.moon::before, .moon::after { /* craters */
+  content: ""; position: absolute; border-radius: 50%; background: rgba(190,178,138,.35);
+}
+.moon::before { width: 22%; height: 22%; left: 56%; top: 52%; }
+.moon::after { width: 13%; height: 13%; left: 30%; top: 64%; }
+
+/* flight path: across the sky from left to right, passing the moon, then a short pause off-screen */
+.sleigh-flight {
+  position: absolute; left: 0; top: 0; z-index: 4; pointer-events: none; width: clamp(360px, 34vw, 640px);
+  animation: sleighFly 22s linear infinite, fadeIn 1s ease-out;
+  filter: drop-shadow(0 0 10px rgba(255,226,154,.35));
+}
+@keyframes sleighFly {
+  0%   { transform: translate(-55vw, 34vh) rotate(-6deg) scale(.85); }
+  22%  { transform: translate(2vw, 24vh) rotate(-3deg) scale(.95); }
+  45%  { transform: translate(34vw, 19vh) rotate(2deg) scale(1); }
+  65%  { transform: translate(60vw, 18vh) rotate(-3deg) scale(.95); }
+  80%, 100% { transform: translate(110vw, 4vh) rotate(-8deg) scale(.85); }
+}
+@keyframes fadeIn { from { opacity: 0; } }
+.sleigh-svg { width: 100%; display: block; overflow: visible; }
+.sleigh-body { animation: sleighBob 1.2s ease-in-out infinite; }
+@keyframes sleighBob { 50% { transform: translateY(3px) rotate(-1deg); } }
+.deer { animation: deerBob .6s ease-in-out infinite; }
+@keyframes deerBob { 50% { transform: translateY(-4px); } }
+.leg { transform-box: fill-box; transform-origin: top left; animation: .6s ease-in-out infinite; }
+.leg-f { animation-name: legFront; }
+.leg-b { animation-name: legBack; }
+@keyframes legFront { 0%,100% { transform: rotate(-25deg); } 50% { transform: rotate(20deg); } }
+@keyframes legBack  { 0%,100% { transform: rotate(25deg); } 50% { transform: rotate(-15deg); } }
+.nose-glow { animation: noseGlow 1s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes noseGlow { 50% { opacity: .45; transform: scale(.7); } }
+
+/* stardust trailing behind the sleigh */
+.stardust {
+  position: absolute; right: 88%; top: 35%; width: 70%; height: 55%;
+  background: linear-gradient(90deg, transparent, rgba(255,226,154,.12) 60%, rgba(255,226,154,.35));
+  -webkit-mask: radial-gradient(ellipse at 100% 50%, #000 20%, transparent 70%);
+          mask: radial-gradient(ellipse at 100% 50%, #000 20%, transparent 70%);
+}
+.stardust i {
+  position: absolute; font-style: normal; font-size: .9rem; color: var(--gold-2); text-shadow: 0 0 8px var(--gold);
+  animation: dust 1.6s ease-out infinite; animation-delay: calc(var(--i) * -.1s);
+}
+@keyframes dust {
+  0% { opacity: 0; transform: translate(0, 0) scale(.6); }
+  25% { opacity: 1; }
+  100% { opacity: 0; transform: translate(-40px, 30px) scale(.2) rotate(120deg); }
+}
+
+/* snowy ground */
+.snow-ground { position: absolute; left: 0; right: 0; bottom: 0; height: 22vh; }
+.drifts { position: absolute; left: 0; bottom: 0; width: 100%; height: 100%; }
+.pine { position: absolute; bottom: 7vh; transform: translateX(-50%); filter: drop-shadow(0 4px 8px rgba(0,0,0,.4)); }
+.pine:nth-child(3n+2) { bottom: 9vh; filter: brightness(.8) drop-shadow(0 4px 8px rgba(0,0,0,.4)); }
+
+@media (prefers-reduced-motion: reduce) {
+  .sleigh-flight, .deer, .leg, .sleigh-body, .stardust i { animation: none; }
+}
+
+/* employees whose business unit already has a winner */
+tr.blocked td { opacity: .5; }
+.tag.muted { background: rgba(255,255,255,.08); color: var(--muted); }
