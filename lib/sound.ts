@@ -131,3 +131,71 @@ export const music = {
     stopTimer = window.setTimeout(() => audio?.pause(), fade * 1000 + 50);
   },
 };
+
+/* ---------------- lobby music (main screen, before a draw) ---------------- */
+const LOBBY_URL = "/" + encodeURIComponent("(Royalty Free Music) JINGLE BELLS Christmas Background Music FREE CC DOWNLOAD.mp3");
+const LOBBY_VOLUME = 0.7;
+
+let lobbyAudio: HTMLAudioElement | null = null;
+let lobbyWanted = false;   // should the lobby music be playing right now?
+let lobbyFade = 0;
+let gestureArmed = false;
+
+function getLobby() {
+  if (!lobbyAudio) {
+    lobbyAudio = new Audio(LOBBY_URL);
+    lobbyAudio.loop = true;
+    lobbyAudio.preload = "auto";
+    lobbyAudio.volume = 0;
+  }
+  return lobbyAudio;
+}
+
+function fadeLobby(to: number, seconds: number, then?: () => void) {
+  const a = getLobby();
+  window.clearInterval(lobbyFade);
+  const from = a.volume;
+  const steps = Math.max(1, Math.round(seconds * 30));
+  let i = 0;
+  lobbyFade = window.setInterval(() => {
+    i++;
+    a.volume = Math.min(1, Math.max(0, from + (to - from) * (i / steps)));
+    if (i >= steps) { window.clearInterval(lobbyFade); then?.(); }
+  }, (seconds * 1000) / steps);
+}
+
+/**
+ * Browsers block sound until the user interacts with the page. So any button press,
+ * click, tap or key press starts the song whenever it should be playing but isn't.
+ */
+function armGesture() {
+  if (gestureArmed) return;
+  gestureArmed = true;
+  const go = () => {
+    const a = getLobby();
+    if (!lobbyWanted || !a.paused) return;
+    a.play().then(() => { if (lobbyWanted) fadeLobby(LOBBY_VOLUME, 1.2); else a.pause(); }, () => {});
+  };
+  ["pointerdown", "pointerup", "click", "keydown", "touchend"].forEach((ev) => window.addEventListener(ev, go, true));
+}
+
+export const lobby = {
+  /** Start (or keep) the Jingle Bells loop. Waits for the first user interaction if needed. */
+  play() {
+    if (typeof window === "undefined") return;
+    lobbyWanted = true;
+    armGesture();
+    const a = getLobby();
+    if (!a.paused) { fadeLobby(LOBBY_VOLUME, 0.8); return; }
+    a.play().then(
+      () => { if (lobbyWanted) fadeLobby(LOBBY_VOLUME, 1.2); else a.pause(); },
+      () => { /* blocked until the first interaction — armGesture() will start it */ },
+    );
+  },
+  /** Fade the lobby music out and pause it. */
+  stop(fade = 0.8) {
+    lobbyWanted = false;
+    if (!lobbyAudio || lobbyAudio.paused) return;
+    fadeLobby(0, fade, () => { if (!lobbyWanted) lobbyAudio?.pause(); });
+  },
+};

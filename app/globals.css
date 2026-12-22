@@ -1,4 +1,5 @@
-/* Fonts are system fonts on purpose: the app works with no internet at the venue. */
+/* Fonts are system fonts on purpose: the app works with no internet at the venue.
+   The one exception, --santa (Santa's speech bubble), is self-hosted by next/font in layout.tsx. */
 :root {
   --night: #071a14;
   --pine: #0d3b2c;
@@ -204,8 +205,10 @@ a.btn.disabled { opacity: 0.45; pointer-events: none; }
 
 .bubble {
   position: absolute; left: 2%; top: 4%; max-width: 46%; z-index: 4;
-  background: var(--snow); color: #3a1d00; font-family: var(--display); font-weight: 700;
-  font-size: clamp(.9rem, 1.5vw, 1.25rem); padding: .6rem 1rem; border-radius: 18px;
+  background: var(--snow); color: var(--red); font-family: var(--santa), var(--display); font-weight: 700;
+  font-size: clamp(1.15rem, 2vw, 1.7rem); line-height: 1.2; letter-spacing: .02em;
+  padding: .6rem 1.1rem; border-radius: 18px; border: 3px solid var(--gold);
+  text-shadow: 0 1px 0 #fff, 1px 2px 0 rgba(31,92,58,.35);
   box-shadow: 0 8px 24px rgba(0,0,0,.35); animation: rise .5s cubic-bezier(.2,1.4,.4,1) both;
 }
 .bubble::after { content: ""; position: absolute; left: 55%; bottom: -12px; border: 12px solid transparent; border-top-color: var(--snow); border-bottom: 0; }
