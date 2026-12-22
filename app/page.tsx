@@ -9,7 +9,7 @@ import SantaScene, { Gift } from "@/components/SantaScene";
 import { pickWinners, pickWinnersDistinct } from "@/lib/random";
 import { buKey, distinctBuSlots, type DrawRecord, type Participant } from "@/lib/participants";
 import { Settings, useLuckyDrawStore } from "@/lib/store";
-import { music, sfx } from "@/lib/sound";
+import { lobby, music, sfx } from "@/lib/sound";
 
 type Phase = "idle" | "rummage" | "pull" | "revealed";
 
@@ -57,6 +57,12 @@ function Stage(props: {
   useEffect(() => { music.preload(); return () => { clearTimers(); music.stop(0.3); }; }, []);
   // Muted from the admin panel mid-draw: fade the song out.
   useEffect(() => { if (!settings.sound) music.stop(0.3); }, [settings.sound]);
+  // Jingle Bells loops on the main screen (from the first click / key press) until
+  // "Start the draw", and starts again after "Next draw" brings us back here.
+  useEffect(() => {
+    if (phase === "idle" && settings.sound) lobby.play(); else lobby.stop();
+  }, [phase, settings.sound]);
+  useEffect(() => () => lobby.stop(0.2), []);
 
   const startDraw = useCallback(() => {
     if (phase !== "idle" || count === 0) return;
